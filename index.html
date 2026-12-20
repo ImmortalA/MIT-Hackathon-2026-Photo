@@ -62,6 +62,16 @@
   .chip img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
   .chip.cur { border-color: var(--accent); }
   .err { color: #ff6b6b; }
+  /* photographer credit: banner, label on every credited tile, badge on the open photo */
+  .creditbar { display: none; padding: 10px 20px; background: #f5c542; color: #1a1400; font-size: 15px; font-weight: 600; text-align: center; }
+  .creditbar b { font-weight: 800; }
+  body:not(.locked) .creditbar.on { display: block; }
+  .grid .ph .cr { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 5px; font-size: 12px; font-weight: 700; color: #fff;
+    background: linear-gradient(transparent, rgba(0,0,0,.78)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  .lb .credit { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 8px 18px; border-radius: 999px;
+    background: rgba(0,0,0,.72); border: 1px solid #f5c542; color: #f5c542; font-size: 17px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+  .lb .credit:empty { display: none; }
+  @media (max-width: 600px) { .lb .credit { font-size: 14px; padding: 6px 12px; } .grid .ph .cr { font-size: 11px; } }
   .gate { max-width: 340px; margin: 14vh auto 0; text-align: center; }
   .gate h2 { font-size: 20px; margin: 0 0 6px; }
   .gate p { color: var(--muted); margin: 0 0 16px; }
@@ -82,6 +92,7 @@
   <label><input type="checkbox" id="small"> show small groups</label>
   <button id="lock" title="Forget the password on this device">Lock</button>
 </header>
+<div class="creditbar" id="creditbar"></div>
 <main id="main"></main>
 
 <div class="lb" id="lb">
@@ -94,6 +105,7 @@
     <img id="lbImg" alt="">
     <button class="nav prev" id="lbPrev">‹</button>
     <button class="nav next" id="lbNext">›</button>
+    <div class="credit" id="lbCredit"></div>
   </div>
   <div class="who" id="lbWho"></div>
 </div>
@@ -101,7 +113,7 @@
 <script>
 /* Read-only viewer. Everything is a static file; nothing can be changed from this page. */
 const $ = s => document.querySelector(s);
-const VER = '1797742683';
+const VER = '1797742734';
 const MIN_PHOTOS = 3;
 let D;                // {photos: {id: {name, date}}, face_photo: [photoId|-1], people: [{faces, cover, name}]}
 let P = [];           // people: {key, faces, photos, cover, name}
@@ -195,6 +207,12 @@ async function load() {
   });
   P.sort((a, b) => (!!b.name - !!a.name) || b.photos.length - a.photos.length);
   ALL = Object.keys(D.photos).map(Number).sort(byDate);
+  const credits = [...new Set(ALL.map(ph => D.photos[ph].credit).filter(Boolean))];
+  if (credits.length) {
+    const n = ALL.filter(ph => D.photos[ph].credit).length;
+    $('#creditbar').innerHTML = `📷 Photography by <b>${esc(credits.join(', '))}</b> · ${n} photos, marked with the name on each one`;
+    $('#creditbar').classList.add('on');
+  }
   route();
 }
 const person = key => P.find(p => p.key === key);
@@ -219,8 +237,7 @@ function renderHome() {
   const small = $('#small').checked;
   let list = P.filter(p => small || p.photos.length >= MIN_PHOTOS || p.name);
   if (q) list = list.filter(p => label(p).toLowerCase().includes(q));
-  const credits = [...new Set(ALL.map(ph => D.photos[ph].credit).filter(Boolean))];
-  $('#main').innerHTML = `<p class="stats">${list.length} people · ${ALL.length} photos.${credits.length ? ' Photos credited in each caption: ' + esc(credits.join(', ')) + '.' : ''}
+  $('#main').innerHTML = `<p class="stats">${list.length} people · ${ALL.length} photos.
      Click a face to see every photo that person is in.</p>
      <div class="people">${list.map(p => `<div class="person" data-k="${p.key}">
        <img data-enc="${facePath(p.cover)}" alt="">
@@ -236,7 +253,7 @@ function daysHtml(photos) {
   photos.forEach(ph => (byDay[(D.photos[ph].date || 'Unknown date').slice(0, 10)] ||= []).push(ph));
   return Object.entries(byDay).map(([day, list]) =>
     `<div class="day">${esc(dayLabel(day))} · ${list.length}</div><div class="grid">${
-      list.map(ph => `<div class="ph" data-ph="${ph}"><img data-enc="${thumbPath(ph)}" alt=""></div>`).join('')}</div>`).join('');
+      list.map(ph => `<div class="ph" data-ph="${ph}"><img data-enc="${thumbPath(ph)}" alt="">${D.photos[ph].credit ? `<span class="cr">📷 ${esc(D.photos[ph].credit)}</span>` : ''}</div>`).join('')}</div>`).join('');
 }
 function wireGrid(list, cur) {
   lazy($('#main'));
@@ -335,7 +352,8 @@ function showLb() {
   img.removeAttribute('src');
   picUrl(thumbPath(ph)).then(u => { if (cur() && !big) img.src = u; }).catch(() => {});
   picUrl(photoPath(ph)).then(u => { if (cur()) { big = true; img.src = u; $('#lbDl').href = u; } }).catch(() => {});
-  $('#lbPath').textContent = `${lbI + 1} / ${lbList.length} · ${info.name}${info.date ? ' · ' + info.date : ''}${info.credit ? ' · Photo: ' + info.credit : ''}`;
+  $('#lbPath').textContent = `${lbI + 1} / ${lbList.length} · ${info.name}${info.date ? ' · ' + info.date : ''}`;
+  $('#lbCredit').textContent = info.credit ? `📷 Photo by ${info.credit}` : '';
   $('#lbDl').removeAttribute('href'); $('#lbDl').download = info.name;
   const keys = [...new Set((photoFaces[ph] || []).map(f => faceOwner[f]).filter(k => k !== undefined))];
   const ppl = keys.map(person).filter(Boolean);
