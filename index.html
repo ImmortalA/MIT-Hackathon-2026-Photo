@@ -113,7 +113,7 @@
 <script>
 /* Read-only viewer. Everything is a static file; nothing can be changed from this page. */
 const $ = s => document.querySelector(s);
-const VER = '1797742734';
+const VER = '1797748469';
 const MIN_PHOTOS = 3;
 let D;                // {photos: {id: {name, date}}, face_photo: [photoId|-1], people: [{faces, cover, name}]}
 let P = [];           // people: {key, faces, photos, cover, name}
@@ -209,8 +209,9 @@ async function load() {
   ALL = Object.keys(D.photos).map(Number).sort(byDate);
   const credits = [...new Set(ALL.map(ph => D.photos[ph].credit).filter(Boolean))];
   if (credits.length) {
-    const n = ALL.filter(ph => D.photos[ph].credit).length;
-    $('#creditbar').innerHTML = `📷 Photography by <b>${esc(credits.join(', '))}</b> · ${n} photos, marked with the name on each one`;
+    const count = c => ALL.filter(ph => D.photos[ph].credit === c).length;
+    $('#creditbar').innerHTML = '📷 Photography by ' + credits.map(c => `<b>${esc(c)}</b> (${count(c)} photos)`).join(' and ')
+      + ' · each photo is marked with its photographer';
     $('#creditbar').classList.add('on');
   }
   route();
